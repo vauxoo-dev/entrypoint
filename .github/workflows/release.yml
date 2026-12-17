@@ -39,3 +39,23 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  rebuild-minimal-images:
+    # The minimal images (devops/odoo-minimal) are rebuilt without cache so they download this release.
+    # A failure here must not fail the release that was already published.
+    needs: goreleaser
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      -
+        name: Trigger the minimal images pipeline
+        env:
+          TRIGGER_TOKEN: ${{ secrets.TRIGGER_TOKEN_ODOO_MINIMAL }}
+        run: |
+          curl --fail --silent --show-error --max-time 60 --retry 3 --retry-delay 10 \
+            -X POST \
+            -F "token=${TRIGGER_TOKEN}" \
+            -F "ref=master" \
+            -F "variables[FORCE_BUILD]=1" \
+            https://git.vauxoo.com/api/v4/projects/2246/trigger/pipeline \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["web_url"])'
